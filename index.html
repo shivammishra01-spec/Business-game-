@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Business Game — Multiplayer</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+:root{--ink:#13233a}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(circle at top,#263d53,#101923 75%);color:var(--ink);font-family:system-ui,Arial,sans-serif;min-height:100vh}
+header{background:linear-gradient(120deg,#0b3d91,#1565c0 55%,#1e88e5);color:#fff;padding:15px 16px;position:sticky;top:0;z-index:5;box-shadow:0 5px 18px #0005;border-bottom:2px solid #ffd54a}
+h1{font-size:21px;margin:0}header small{opacity:.9}
+main{max-width:980px;margin:auto;padding:12px}
+button{border:0;border-radius:11px;padding:12px 14px;font-weight:800;font-size:14px;background:linear-gradient(145deg,#ff7440,#c92e20);color:#fff;cursor:pointer;margin:3px;box-shadow:0 4px 0 #87251c,0 6px 10px #0002}
+button.secondary{background:linear-gradient(145deg,#31566e,#172f43);box-shadow:0 4px 0 #102131,0 6px 10px #0002}
+button:disabled{opacity:.4;cursor:not-allowed}
+input,select{width:100%;font-size:15px;padding:10px;border:1px solid #c7d0dc;border-radius:9px;margin-bottom:8px}
+label{display:block;font-weight:700;font-size:13px;margin:8px 0 4px}
+.big-title{font-size:34px;font-weight:900;text-align:center;letter-spacing:3px;color:#b52b20;text-shadow:0 3px 0 #ffdb62,0 6px 10px #0004;margin:4px 0 14px}
+.home-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.box{background:linear-gradient(145deg,#fff,#e8edf2);border-radius:15px;padding:16px;box-shadow:0 7px 18px #0005}
+.box h3{margin:0 0 8px;color:#a73526}
+.code{font-size:26px;letter-spacing:4px;color:#b52b20;background:#fff6d9;border-radius:8px;padding:2px 10px}
+.seat{background:#fff;border-radius:10px;padding:10px;margin:6px 0;font-size:15px;box-shadow:0 2px 6px #0002}
+.top{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr) minmax(0,1fr);gap:10px;align-items:start}
+.side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.player{background:linear-gradient(180deg,#ffffff,#eaf4ff);border-radius:16px;padding:10px 12px;box-shadow:0 5px 12px #0004;border:2px solid #1e88e5;color:var(--ink)}
+.player.active{border-color:#ffd54a;box-shadow:0 0 0 3px #ff5a4a,0 0 18px #ffb703,0 5px 12px #0004}
+.player.you{outline:2px dashed #1e88e5;outline-offset:3px}
+.player.out{opacity:.45;filter:grayscale(1)}
+.player small{opacity:.9}
+.phead{display:flex;align-items:center;gap:8px}
+.phead b{font-size:15px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.av{width:44px;height:44px;flex:0 0 44px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 6%,var(--pc) 55%,#000 150%);border:3px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #0005,0 4px 8px #0006}
+.pawn{display:inline-block;position:relative;width:16px;height:20px;margin:0 2px;vertical-align:middle;--pc:#e53935;filter:drop-shadow(0 2px 2px #0007)}
+.av .pawn{--pc:#fff;width:15px;height:19px;margin:0}
+.pawn::before{content:"";position:absolute;left:3px;top:0;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffffffcc 0 8%,var(--pc) 42%,#000 135%);box-shadow:0 0 6px var(--pc)}
+.pawn::after{content:"";position:absolute;left:0;bottom:0;width:16px;height:10px;border-radius:50% 50% 45% 45%/70% 70% 30% 30%;background:radial-gradient(circle at 35% 30%,#ffffffcc 0 8%,var(--pc) 45%,#000 140%);box-shadow:0 0 6px var(--pc)}
+.money{display:inline-block;margin:6px 0 2px;background:linear-gradient(180deg,#fff6c8,#ffd84d);color:#2a1a00;border:2px solid #c48a00;border-radius:10px;padding:2px 10px;font-weight:900;font-size:16px;box-shadow:inset 0 -2px 0 #d69a00,0 2px 4px #0003}
+.pdie{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:7px;color:#fff;font-weight:900;font-size:14px;margin-left:8px;vertical-align:middle;box-shadow:0 2px 0 #0004}
+.loanline{display:block;color:#b71c1c;font-weight:800}
+.owned{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.mdeed{width:104px;border:2px solid #3b2f1e;border-radius:8px;overflow:hidden;background:#fffdf4;box-shadow:0 2px 5px #0004;font-size:10px;color:#2a2116}
+.mh{color:#fff;text-align:center;font-weight:800;padding:4px 2px;font-size:11px;text-shadow:0 1px 1px #0008;border-bottom:2px solid #3b2f1e}
+.mt{text-align:center;font-size:8px;letter-spacing:1.5px;color:#6b5a36;padding-top:2px}
+.mr{text-align:center;font-weight:900;font-size:12px;padding:2px 0}
+.mp{text-align:center;font-size:9px;border-top:1px dotted #c9b98f;margin:0 6px;padding-top:2px;padding-bottom:4px}
+.board-wrap{position:relative}
+.game{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;background:linear-gradient(135deg,#9a5a2b,#e5b96a 45%,#75401f);padding:9px;border:4px solid #5c321c;border-radius:17px;box-shadow:0 10px 0 #382116,0 16px 28px #0008}
+.tile{background:linear-gradient(145deg,#fffef8,#e9dfc8);border:1px solid #b8a77f;border-radius:7px;min-height:76px;padding:5px 2px;text-align:center;font-size:9px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;box-shadow:inset 0 1px 0 #fff,0 2px 3px #0002}
+.tile .band{height:7px;margin:-5px -3px 3px;background:#bbb}
+.tile strong{font-size:9px;line-height:1.12;overflow-wrap:anywhere}
+.tile .price{font-weight:800;color:#333}
+.tile .tk{display:inline-block;margin:0 1px}
+.tile.current{outline:3px solid #f04b2f;outline-offset:-3px}
+.tile.owned{background:#e5f6ec}.tile.corner{background:#fff0bd}
+.center{grid-column:2/7;grid-row:2/7;background:radial-gradient(ellipse at 50% 40%,#4b9ac0,#153e62 68%,#102b43);border:3px solid #e0b653;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px;min-height:170px;color:#fff}
+.center h2{margin:2px 0;color:#ffdb62;font-size:22px;text-shadow:0 3px 2px #48280b,0 0 12px #ffc94d}
+.center p{margin:4px;font-size:12px}
+.dice-tray{position:absolute;left:50%;top:71%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;cursor:pointer;z-index:2;user-select:none}
+.dice-tray small{color:#ffdb62;font-size:11px;font-weight:700;text-shadow:0 1px 2px #000}
+.dice-stage{width:72px;height:72px;perspective:420px;display:flex;align-items:center;justify-content:center;margin:4px 8px}
+.dice-cube{width:48px;height:48px;position:relative;transform-style:preserve-3d;transform:rotateX(-18deg) rotateY(25deg);transition:transform .8s cubic-bezier(.2,.8,.2,1)}
+.dice-side{position:absolute;width:48px;height:48px;border:2px solid #cfd6df;background:linear-gradient(145deg,#ffffff,#e9edf3);border-radius:10px;box-shadow:inset 0 1px 4px #fff,0 1px 3px #64748b}
+.dice-side.front{transform:translateZ(24px)}.dice-side.back{transform:rotateY(180deg) translateZ(24px)}
+.dice-side.right{transform:rotateY(90deg) translateZ(24px)}.dice-side.left{transform:rotateY(-90deg) translateZ(24px)}
+.dice-side.top{transform:rotateX(90deg) translateZ(24px)}.dice-side.bottom{transform:rotateX(-90deg) translateZ(24px)}
+.pips{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:7px;box-sizing:border-box}
+.pip{width:9px;height:9px;border-radius:50%;justify-self:center;align-self:center;background:radial-gradient(circle at 35% 30%,#fff 0 12%,var(--pc,#1e6fd9) 45%,#0b2a66 100%);box-shadow:0 1px 1px #0005}
+.dice-num{min-height:30px;margin-top:6px;font-size:22px;font-weight:900;color:#fff;background:#0009;border:2px solid #ffd54a;border-radius:999px;padding:2px 14px}
+.dice-num:empty{display:none}
+.controls{background:linear-gradient(145deg,#fff,#e6ebef);border-radius:15px;padding:13px;margin-top:16px;box-shadow:0 7px 18px #0005}
+.status{background:#fff6d9;padding:10px;border-radius:9px;margin:8px 0;font-size:13px;min-height:40px}
+.status.win{background:#d8f5e4;font-weight:700;font-size:15px}
+.actions{display:flex;flex-wrap:wrap;gap:4px}.actions button{flex:1;min-width:105px}
+.roll-big{background:linear-gradient(180deg,#ffd54a,#f09a1a);color:#3a2300;font-size:18px;padding:14px 26px;border-radius:999px;box-shadow:0 5px 0 #a35f00,0 8px 14px #0005}
+.log{font-size:12px;max-height:115px;overflow:auto;background:#f5f6f8;padding:8px;border-radius:8px;margin-top:8px}
+.log div{padding:2px 0;border-bottom:1px dashed #ddd}
+.cards{margin-top:14px}
+.cards-panel{position:fixed;inset:0;display:none;overflow:auto;background:rgba(10,18,28,.94);padding:14px;z-index:20}
+.cards-panel.open{display:block}
+.cards-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;position:sticky;top:0}
+.cards-head h3{margin:0;font-size:17px;color:#ffdb62}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;max-width:980px;margin:auto}
+.pcard{border:2px solid #3b2f1e;border-radius:10px;overflow:hidden;background:#fffdf4;box-shadow:0 3px 8px #0003;font-size:12px;color:#2a2116}
+.pcard .pb{padding:9px 8px 8px;text-align:center;color:#fff;text-shadow:0 1px 2px #0007;border-bottom:2px solid #3b2f1e}
+.pcard .pb b{display:block;font-size:14px}
+.pcard .pb small{font-size:9px;letter-spacing:2px;opacity:.9}
+.pcard .pi{padding:8px 10px;line-height:1.5}
+.pcard .rent{text-align:center;font-size:19px;font-weight:900;padding:4px 0 6px;border-bottom:1px solid #c9b98f}
+.pcard .row{display:flex;justify-content:space-between;border-bottom:1px dotted #c9b98f;padding:2px 0}
+.pcard .pf{background:#f1ead4;text-align:center;font-size:9px;letter-spacing:1px;color:#6b5a36;padding:4px;border-top:1px solid #c9b98f}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(20px);opacity:0;color:#fff;padding:12px 18px;border-radius:12px;font-weight:800;font-size:15px;box-shadow:0 8px 20px #0008;z-index:60;max-width:92vw;text-align:center;transition:.3s}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.pop{position:fixed;inset:0;background:rgba(5,10,18,.72);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+.pop-box{width:min(320px,90vw);min-height:240px;background:linear-gradient(145deg,#fffdf4,#f1e6c8);border:4px solid #3b2f1e;border-radius:14px;box-shadow:0 12px 30px #000a;padding:14px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;animation:popIn .35s ease both}
+.pop-kind{width:100%;padding:10px;color:#fff;font-weight:900;letter-spacing:2px;font-size:15px;border-radius:8px;border:2px solid #3b2f1e;text-shadow:0 1px 2px #0008}
+.pop-text{font-size:24px;font-weight:900;color:#2a2116;line-height:1.25;margin:16px 0}
+.pop-box button{width:100%;margin:0}
+@keyframes popIn{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+#splash{position:fixed;inset:0;background:radial-gradient(circle,#263d53,#101923 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;animation:splashOut .6s ease 2.4s forwards}
+.splash-title{font-size:40px;font-weight:900;color:#ffdb62;letter-spacing:4px;text-align:center;text-shadow:0 0 18px #ffc94d;animation:titleIn 1s ease both}
+.splash-dice{font-size:64px;margin-top:14px;animation:spinIn 1.2s ease both}
+@keyframes titleIn{from{opacity:0;transform:scale(.4) translateY(20px)}to{opacity:1;transform:none}}
+@keyframes spinIn{from{transform:rotate(-720deg) scale(.2)}to{transform:none}}
+@keyframes splashOut{to{opacity:0;visibility:hidden}}
+@media(max-width:560px){.stage{grid-template-columns:minmax(0,1fr) minmax(0,2.4fr) minmax(0,1fr);gap:6px}.side .player{padding:6px}.side .av{width:26px;height:26px;flex-basis:26px}.side .phead b{font-size:11px}.side .money{font-size:11px}.tile{min-height:68px;font-size:8px}.tile strong{font-size:8px}}
+@media(min-width:650px){.tile{min-height:105px;font-size:12px}.tile strong{font-size:12px}.center h2{font-size:30px}}
+</style>
+</head>
+<body>
+<div id="splash" aria-hidden="true">
+ <div class="splash-title">BUSINESS GAME</div>
+ <div class="splash-dice">🎲</div>
+</div>
+<div id="cardPop" class="pop" hidden>
+ <div class="pop-box">
+  <div class="pop-kind" id="popKind"></div>
+  <div class="pop-text" id="popText"></div>
+  <button onclick="closeCard()">OK, aage badho</button>
+ </div>
+</div>
+<div id="toast" class="toast" hidden></div>
+<header><h1>🏙️ BUSINESS GAME</h1><small>Multiplayer • Room code se khelein</small></header>
+<main>
+
+<section id="home" hidden>
+ <div class="big-title">BUSINESS GAME</div>
+ <div class="home-grid">
+  <div class="box">
+   <h3>🏠 Naya room banao</h3>
+   <label for="hostName">Aapka naam</label>
+   <input id="hostName" maxlength="14" placeholder="Aapka naam">
+   <label for="pcount">Kitne khiladi? (2–6)</label>
+   <select id="pcount">
+    <option value="2">2 khiladi</option><option value="3">3 khiladi</option>
+    <option value="4" selected>4 khiladi</option><option value="5">5 khiladi</option><option value="6">6 khiladi</option>
+   </select>
+   <button onclick="createRoom()">🏠 Room banao</button>
+  </div>
+  <div class="box">
+   <h3>➡️ Room mein jao</h3>
+   <label for="joinCode">Room code (4 digit)</label>
+   <input id="joinCode" maxlength="4" inputmode="numeric" placeholder="1234">
+   <label for="joinName">Aapka naam</label>
+   <input id="joinName" maxlength="14" placeholder="Aapka naam">
+   <button onclick="joinRoom()">➡️ Join karo</button>
+  </div>
+ </div>
+</section>
+
+<section id="lobby" class="box" hidden>
+ <h3>🎲 Lobby</h3>
+ <p>Room code: <b id="roomCodeTxt" class="code"></b> &nbsp; doosre khiladiyon ko ye code dein.</p>
+ <div id="seatList"></div>
+ <button id="startBtn" onclick="startGame()">▶️ Game shuru karo</button>
+ <p id="lobbyMsg"></p>
+</section>
+
+<div id="gameArea" hidden>
+ <div class="stage">
+  <div class="side" id="pl"></div>
+  <div class="board-wrap">
+   <div class="game" id="board"></div>
+   <div id="diceTray" class="dice-tray" onclick="rollDice()" title="Dice par tap karke roll karein" role="button" aria-label="Dice roll karein">
+    <div class="dice-stage"><div id="diceCube" class="dice-cube">
+     <div class="dice-side front"></div><div class="dice-side back"></div>
+     <div class="dice-side right"></div><div class="dice-side left"></div>
+     <div class="dice-side top"></div><div class="dice-side bottom"></div>
+    </div></div>
+    <div id="diceNum" class="dice-num"></div>
+    <small>Dice par tap karein</small>
+   </div>
+  </div>
+  <div class="side" id="pr"></div>
+ </div>
+ <section class="cards" id="cardsBtnWrap"></section>
+ <section class="controls">
+  <div><b id="turn"></b></div>
+  <div class="status" id="status">Game shuru ho raha hai...</div>
+  <div class="actions">
+   <button id="roll" class="roll-big" onclick="rollDice()">🎲 ROLL</button>
+   <button class="secondary" id="buy" onclick="buyProperty()" disabled>🏠 Property Kharido</button>
+   <button class="secondary" id="skip" onclick="skipPurchase()" disabled>⏭️ Skip Buy</button>
+   <button class="secondary" id="loanBtn" onclick="takeLoan()" disabled>💰 Loan Lo</button>
+   <button class="secondary" id="repayBtn" onclick="repayLoan()" disabled>💳 Loan Chukao</button>
+   <button class="secondary" id="mute" onclick="toggleMute()">🔊 Sound</button>
+   <button class="secondary" onclick="toggleCards()">🏢 Property Cards</button>
+   <button class="secondary" id="newBtn" onclick="newRoom()" disabled>↻ Naya game</button>
+  </div>
+  <div class="log" id="log"><div>Game log yahan dikhega.</div></div>
+ </section>
+</div>
+
+<div id="cards" class="cards-panel"></div>
+</main>
+
+<script>
+/* ===== 1. FIREBASE CONFIG: yahan apna config paste karein ===== */
+const FIREBASE_CONFIG={
+ apiKey:"AIzaSyB321evZrTzkP4dqaFjmjBwOqRPNvchA2c",
+ authDomain:"business-game-68b09.firebaseapp.com",
+ databaseURL:"https://business-game-68b09-default-rtdb.firebaseio.com",
+ projectId:"business-game-68b09"
+};
+
+const MAX_ROUNDS=25, REST_POS=7, LOAN_AMT=500, LOAN_RATE=0.2;
+const ICONS=["🔴","🔵","🟢","🟡","🟣","🟠"];
+const PCOL=["#e74c3c","#3498db","#2ecc71","#f1c40f","#9b59b6","#e67e22"];
+const FACE_CELLS={1:[[1,1]],2:[[0,0],[2,2]],3:[[0,0],[1,1],[2,2]],4:[[0,0],[0,2],[2,0],[2,2]],5:[[0,0],[0,2],[1,1],[2,0],[2,2]],6:[[0,0],[0,2],[1,0],[1,2],[2,0],[2,2]]};
+const diceRotations={1:"rotateX(0deg) rotateY(0deg)",2:"rotateX(0deg) rotateY(-90deg)",3:"rotateX(-90deg) rotateY(0deg)",4:"rotateX(90deg) rotateY(0deg)",5:"rotateX(0deg) rotateY(90deg)",6:"rotateX(0deg) rotateY(180deg)"};
+
+const spaces=[
+ {name:"START",type:"start"},
+ {name:"Delhi Market",type:"property",price:100,rent:20,color:"#e65b4b"},
+ {name:"Community Chest",type:"chest"},
+ {name:"Agra Road",type:"property",price:120,rent:25,color:"#e65b4b"},
+ {name:"Income Tax",type:"tax",price:50},
+ {name:"Chance",type:"chance"},
+ {name:"Jaipur Plaza",type:"property",price:150,rent:30,color:"#e7a13b"},
+ {name:"Rest House",type:"rest"},
+ {name:"Lucknow Mall",type:"property",price:180,rent:35,color:"#e7a13b"},
+ {name:"Surprise",type:"chance"},
+ {name:"Mumbai Tower",type:"property",price:220,rent:45,color:"#4b9bd4"},
+ {name:"Community Chest",type:"chest"},
+ {name:"Pune Center",type:"property",price:240,rent:50,color:"#4b9bd4"},
+ {name:"Electric Company",type:"utility",price:200,rent:40,color:"#4b9bd4"},
+ {name:"Bengaluru Hub",type:"property",price:270,rent:55,color:"#53a77b"},
+ {name:"Luxury Tax",type:"tax",price:75},
+ {name:"Chennai Mall",type:"property",price:300,rent:60,color:"#53a77b"},
+ {name:"Chance",type:"chance"},
+ {name:"Hyderabad City",type:"property",price:330,rent:70,color:"#9b72bf"},
+ {name:"Airport",type:"property",price:350,rent:75,color:"#9b72bf"},
+ {name:"Go To Jail",type:"jail"},
+ {name:"Kolkata Square",type:"property",price:380,rent:85,color:"#7770bd"},
+ {name:"Community Chest",type:"chest"},
+ {name:"National Business Park",type:"property",price:420,rent:100,color:"#7770bd"}
+];
+const CHANCE_CARDS=[
+ {t:"Bank se dividend mila! ₹150 lo.",f:p=>{p.money+=150}},
+ {t:"Ghar ka bill aaya: ₹80 do.",f:p=>{p.money-=80}},
+ {t:"START par jao aur ₹200 lo.",f:p=>{p.pos=0;p.money+=200}},
+ {t:"Tax refund! ₹60 lo.",f:p=>{p.money+=60}},
+ {t:"Seedha jail jao! Rest House mein bheje gaye.",f:p=>{p.pos=REST_POS}}
+];
+const CHEST_CARDS=[
+ {t:"Lottery jeeti! ₹200 lo.",f:p=>{p.money+=200}},
+ {t:"Gadi ka repair: ₹100 do.",f:p=>{p.money-=100}},
+ {t:"Dost ne gift diya: ₹75 lo.",f:p=>{p.money+=75}}
+];
+const pick=arr=>arr[Math.floor(Math.random()*arr.length)];
+const $=id=>document.getElementById(id);
+
+/* ===== 2. STATE ===== */
+let db=null, roomRef=null, code="", mySeat=-1, isHost=false, roomData=null, G=null, lastEventId=null, cardOpen=false;
+
+/* ===== 3. SOUND ===== */
+let audioCtx=null, muted=false;
+function ac(){ if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); return audioCtx; }
+function tone(freq,dur,type,vol,when){
+ const c=ac(),o=c.createOscillator(),g=c.createGain(),t=c.currentTime+(when||0);
+ o.type=type||"sine";o.frequency.value=freq;
+ g.gain.setValueAtTime(vol||0.15,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+ o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+dur+0.02);
+}
+function noiseBurst(dur,vol,when){
+ const c=ac(),len=Math.floor(c.sampleRate*dur),buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);
+ for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*(1-i/len);
+ const s=c.createBufferSource(),g=c.createGain();g.gain.value=vol||0.2;s.buffer=buf;s.connect(g);g.connect(c.destination);s.start(c.currentTime+(when||0));
+}
+const SFX={
+ roll(){ for(let i=0;i<6;i++) noiseBurst(0.05,0.25,i*0.09); },
+ step(){ tone(660,0.07,"square",0.05); },
+ coin(){ tone(988,0.12,"triangle",0.2); tone(1319,0.22,"triangle",0.2,0.1); },
+ buy(){ tone(523,0.12,"sine",0.2); tone(659,0.12,"sine",0.2,0.12); tone(784,0.28,"sine",0.2,0.24); },
+ card(){ tone(440,0.15,"sine",0.15); tone(880,0.22,"sine",0.12,0.12); },
+ bad(){ tone(330,0.22,"sawtooth",0.1); tone(220,0.32,"sawtooth",0.1,0.16); },
+ win(){ [523,659,784,1047].forEach((f,i)=>tone(f,0.22,"triangle",0.2,i*0.13)); }
+};
+function play(name){ if(muted||!name) return; try{ SFX[name]&&SFX[name](); }catch(e){} }
+function toggleMute(){ muted=!muted; $("mute").textContent=muted?"🔇 Sound Band":"🔊 Sound"; }
+
+/* ===== 4. UI HELPERS ===== */
+let toastTimer=null;
+function toast(msg,color){
+ const t=$("toast");
+ t.textContent=msg;t.style.background=color||"#13233a";
+ t.hidden=false;t.classList.remove("show");void t.offsetWidth;t.classList.add("show");
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true;t.classList.remove("show");},2800);
+}
+function showCardPop(kind,text,color){
+ $("popKind").textContent=kind;$("popKind").style.background=color;$("popText").textContent=text;
+ $("cardPop").hidden=false;cardOpen=true;play("card");
+}
+function closeCard(){
+ $("cardPop").hidden=true;cardOpen=false;
+ scheduleEnd(300);
+}
+function toggleCards(){ $("cards").classList.toggle("open"); }
+function showScreen(s){
+ $("home").hidden=s!=="home";$("lobby").hidden=s!=="lobby";$("gameArea").hidden=s!=="game";
+ $("splash").style.display="none";
+}
+function faceHTML(n){ return `<div class="pips">`+FACE_CELLS[n].map(([r,c])=>`<i class="pip" style="grid-row:${r+1};grid-column:${c+1}"></i>`).join("")+`</div>`; }
+function renderCube(){
+ const faces=[["front",1],["right",2],["top",3],["bottom",4],["left",5],["back",6]];
+ $("diceCube").innerHTML=faces.map(([cls,n])=>`<div class="dice-side ${cls}">${faceHTML(n)}</div>`).join("");
+}
+
+/* ===== 5. FIREBASE ROOM ===== */
+function initFirebase(){
+ if(db) return true;
+ if(FIREBASE_CONFIG.apiKey.startsWith("PASTE")){
+  alert("Pehle game file mein FIREBASE_CONFIG paste karein (apni Firebase settings se).");
+  return false;
+ }
+ firebase.initializeApp(FIREBASE_CONFIG);
+ db=firebase.database();
+ return true;
+}
+function createRoom(){
+ if(!initFirebase()) return;
+ const name=$("hostName").value.trim()||"Host";
+ code=String(Math.floor(1000+Math.random()*9000));
+ isHost=true;mySeat=0;
+ const count=+$("pcount").value;
+ roomRef=db.ref("rooms/"+code);
+ roomRef.set({status:"lobby",count,seats:{0:{name}}}).then(listen);
+}
+function joinRoom(){
+ if(!initFirebase()) return;
+ const c=$("joinCode").value.trim();
+ const name=$("joinName").value.trim()||"Khiladi";
+ if(!/^\d{4}$/.test(c)){alert("4 digit ka room code daalein.");return;}
+ const ref=db.ref("rooms/"+c);
+ ref.once("value").then(snap=>{
+  const v=snap.val();
+  if(!v){alert("Ye room nahi mila.");return;}
+  if(v.status!=="lobby"){alert("Game pehle se shuru ho chuka hai.");return;}
+  let free=-1;
+  for(let i=0;i<v.count;i++){ if(!(v.seats&&v.seats[i])){free=i;break;} }
+  if(free<0){alert("Room bhar gaya hai.");return;}
+  code=c;roomRef=ref;mySeat=free;isHost=false;
+  ref.child("seats/"+free).set({name}).then(listen);
+ });
+}
+function listen(){
+ showScreen("lobby");
+ roomRef.on("value",snap=>{
+  roomData=snap.val();
+  if(!roomData){ alert("Room band ho gaya."); location.reload(); return; }
+  if(roomData.status==="lobby"){ showScreen("lobby"); renderLobby(); }
+  else{
+   G=roomData.game;
+   if(!G) return;
+   if(!G.owners) G.owners={};
+   showScreen("game");
+   renderGame();
+   handleEvent();
+  }
+ });
+}
+function renderLobby(){
+ const v=roomData;
+ $("roomCodeTxt").textContent=code;
+ let html="";
+ for(let i=0;i<v.count;i++){
+  const s=v.seats&&v.seats[i];
+  html+=`<div class="seat">${ICONS[i]} Seat ${i+1}: <b>${s?s.name:"Intezaar..."}</b>${i===mySeat?" (aap)":""}</div>`;
+ }
+ $("seatList").innerHTML=html;
+ const joined=Object.keys(v.seats||{}).length;
+ $("startBtn").hidden=!isHost;
+ $("startBtn").disabled=joined<2;
+ $("lobbyMsg").textContent=isHost?(joined<2?"Kam se kam 2 khiladi chahiye.":"Sab tayaar? Game shuru karein."):"Host game shuru karega...";
+}
+function startGame(){
+ if(!isHost) return;
+ const v=roomData;
+ const players=[];
+ for(let i=0;i<v.count;i++){
+  const s=v.seats&&v.seats[i];
+  players.push({name:s?s.name:"—",money:1500,pos:0,icon:ICONS[i],color:PCOL[i],lastRoll:null,loan:0,active:!!s});
+ }
+ const first=players.findIndex(p=>p.active);
+ const game={players,owners:{},turn:first,round:1,rolled:false,pendingBuy:false,finished:false,event:null};
+ roomRef.update({status:"playing",game});
+}
+function newRoom(){
+ if(!isHost) return;
+ roomRef.update({status:"lobby"});
+}
+function save(){ roomRef.child("game").set(G); }
+
+/* ===== 6. GAME LOGIC (sirf current player ke phone se chalta hai) ===== */
+function myTurn(){ return !!G && !G.finished && G.turn===mySeat && G.players[mySeat]&&G.players[mySeat].active; }
+function emit(msg,color,card,sfx){
+ G.event={id:Date.now()+"-"+Math.random().toString(36).slice(2,7),msg,color:color||"#13233a",card:card||null,sfx:sfx||""};
+}
+function handleEvent(){
+ const e=G&&G.event;
+ if(!e||e.id===lastEventId) return;
+ lastEventId=e.id;
+ toast(e.msg,e.color);
+ play(e.sfx);
+ if(e.card) showCardPop(e.card.kind,e.card.text,e.card.color);
+}
+function nextActive(from){
+ for(let s=1;s<=G.players.length;s++){
+  const idx=(from+s)%G.players.length;
+  if(G.players[idx].active) return idx;
+ }
+ return from;
+}
+function netWorth(idx){
+ let t=G.players[idx].money-G.players[idx].loan;
+ for(const k in G.owners) if(G.owners[k]===idx) t+=spaces[k].price;
+ return t;
+}
+function scheduleEnd(ms){
+ setTimeout(()=>{ if(myTurn()&&G.rolled&&!G.pendingBuy&&!cardOpen) endTurn(); },ms);
+}
+function endTurn(){
+ if(!myTurn()||!G.rolled||G.pendingBuy||cardOpen) return;
+ const prev=G.turn;
+ G.rolled=false;
+ G.turn=nextActive(prev);
+ if(G.turn<=prev) G.round++;
+ if(G.round>MAX_ROUNDS){ roundsEnd(); return; }
+ emit("Ab "+G.players[G.turn].name+" ki baari","#37474f");
+ save();
+}
+function roundsEnd(){
+ let best=-1;
+ G.players.forEach((p,i)=>{ if(p.active&&(best<0||netWorth(i)>netWorth(best))) best=i; });
+ endGame("Time khatam! "+G.players[best].name+" ki net worth ₹"+netWorth(best)+" sabse zyada hai.");
+}
+function endGame(msg){
+ G.finished=true;G.rolled=false;G.pendingBuy=false;
+ emit(msg,"#2e7d32","","win");
+ save();
+}
+function bankrupt(idx){
+ const p=G.players[idx];
+ p.active=false;p.money=0;p.loan=0;
+ for(const k of Object.keys(G.owners)) if(G.owners[k]===idx) delete G.owners[k];
+ emit(p.name+" bankrupt ho gaya aur game se bahar hai.","#b71c1c","","bad");
+ const alive=G.players.filter(x=>x.active);
+ if(alive.length<=1){
+  const w=alive[0];
+  endGame(w?w.name+" jeet gaya! 🏆":"Game over!");
+ }
+}
+function rollDice(){
+ if(!myTurn()||G.rolled||G.pendingBuy) return;
+ const d=Math.floor(Math.random()*6)+1;
+ const die=$("diceCube");
+ die.style.transform=`${diceRotations[d]} rotateX(720deg) rotateY(720deg)`;
+ $("diceNum").textContent="Aaya: "+d;
+ play("roll");
+ G.players[G.turn].lastRoll=d;
+ G.rolled=true;G.pendingBuy=false;
+ emit(G.players[G.turn].name+" ko "+d+" aaya","#1565c0","","roll");
+ save();
+ let steps=d;
+ const idx=G.turn;
+ const walk=()=>{
+  if(steps>0){
+   const p=G.players[idx];
+   p.pos=(p.pos+1)%spaces.length;
+   if(p.pos===0){ p.money+=200; emit(p.name+" ko START par +₹200 mila","#2e7d32","","coin"); }
+   steps--;
+   play("step");
+   save();
+   setTimeout(walk,350);
+   return;
+  }
+  landHere(idx);
+ };
+ walk();
+}
+function landHere(idx){
+ const p=G.players[idx];
+ const space=spaces[p.pos];
+ if(space.type==="property"||space.type==="utility"){
+  if(G.owners[p.pos]===undefined){
+   if(p.money>=space.price){
+    G.pendingBuy=true;
+    emit(`${space.name} available hai. Price ₹${space.price}, rent ₹${space.rent}. Kharidna hai?`,"#1565c0");
+   }else emit(`${space.name} ₹${space.price} ka hai, par paise kam hain.`,"#37474f");
+  }else if(G.owners[p.pos]!==idx){
+   const o=G.players[G.owners[p.pos]];
+   p.money-=space.rent;o.money+=space.rent;
+   emit(`${p.name} se ₹${space.rent} kata, ${o.name} ko mile`,"#b71c1c","","coin");
+  }else emit("Yeh property pehle se apni hai","#37474f");
+ }else if(space.type==="tax"){
+  p.money-=space.price;
+  emit(`${p.name} se ₹${space.price} tax kata`,"#8e2a2a","",
+   "bad");
+  // card popup: sirf bada rectangular card
+  G.event.card={kind:"🧾 "+space.name.toUpperCase(),text:`${p.name} ko ₹${space.price} tax bharna tha.`,color:"#8e2a2a"};
+ }else if(space.type==="chance"||space.type==="chest"){
+  const isChance=space.type==="chance";
+  const card=pick(isChance?CHANCE_CARDS:CHEST_CARDS);
+  card.f(p);
+  G.event={id:Date.now()+"-"+Math.random().toString(36).slice(2,7),msg:(isChance?"Chance: ":"Chest: ")+card.t,color:isChance?"#e67e22":"#2b6cb0",card:{kind:isChance?"⚡ SURPRISE / CHANCE":"📦 COMMUNITY CHEST",text:card.t,color:isChance?"#e67e22":"#2b6cb0"},sfx:"card"};
+ }else if(space.type==="start"){
+  p.money+=200;emit("START par aa gaye! +₹200","#2e7d32","","coin");
+ }else if(space.type==="jail"){
+  p.pos=REST_POS;emit(p.name+" jail gaya, Rest House par bheja gaya.","#6d4c41","","bad");
+ }else{
+  emit("Rest House: is turn mein aaram karo.","#455a64");
+ }
+ if(p.money<=0 && p.active) bankrupt(idx);
+ save();
+ if(!G.pendingBuy && !G.finished) scheduleEnd(1800);
+}
+function buyProperty(){
+ if(!myTurn()||!G.pendingBuy) return;
+ const idx=G.turn,p=G.players[idx],space=spaces[p.pos];
+ if(p.money<space.price){
+  G.pendingBuy=false;emit("Paise kam hain! Property nahi kharid sakte.","#b71c1c");save();scheduleEnd(1200);return;
+ }
+ p.money-=space.price;G.owners[p.pos]=idx;G.pendingBuy=false;
+ emit(p.name+" ka ₹"+space.price+" kata, "+space.name+" kharida","#6a1b9a","","buy");
+ save();scheduleEnd(1500);
+}
+function skipPurchase(){
+ if(!myTurn()||!G.pendingBuy) return;
+ G.pendingBuy=false;
+ emit("Property nahi kharidi.","#455a64");
+ save();scheduleEnd(1200);
+}
+function takeLoan(){
+ if(!myTurn()) return;
+ const p=G.players[G.turn];
+ if(p.loan>0){ emit("Pehle purana loan chukao.","#b71c1c"); save(); return; }
+ p.money+=LOAN_AMT;p.loan=Math.round(LOAN_AMT*(1+LOAN_RATE));
+ emit(p.name+" ne ₹"+LOAN_AMT+" ka loan liya (wapas ₹"+p.loan+")","#00695c","","coin");
+ save();
+}
+function repayLoan(){
+ if(!myTurn()) return;
+ const p=G.players[G.turn];
+ if(p.loan===0) return;
+ if(p.money<p.loan){ emit("Paise kam hain. Loan chukane ke liye ₹"+p.loan+" chahiye.","#b71c1c"); save(); return; }
+ const amt=p.loan;p.money-=amt;p.loan=0;
+ emit(p.name+" ne ₹"+amt+" ka loan chukaya","#00695c","","buy");
+ save();
+}
+
+/* ===== 7. RENDER ===== */
+function cardHTML(p,i){
+ const you=i===mySeat;
+ const owned=Object.keys(G.owners).filter(k=>G.owners[k]===i);
+ return `<div class="player ${i===G.turn&&!G.finished?'active':''} ${p.active?'':'out'} ${you?'you':''}">
+  <div class="phead"><div class="av" style="--pc:${p.color}"><i class="pawn"></i></div><b>${p.name}${you?' (aap)':''}${p.active?'':' (Out)'}</b></div>
+  <span class="money">₹${p.money}</span><span class="pdie" style="background:${p.color}">${p.lastRoll??'–'}</span>
+  ${p.loan?`<small class="loanline">Loan ₹${p.loan}</small>`:""}
+  <small>Position: ${spaces[p.pos].name}</small>
+  <div class="owned">${owned.map(k=>`<div class="mdeed"><div class="mh" style="background:${spaces[k].color||'#777'}">${spaces[k].name}</div><div class="mt">TITLE DEED</div><div class="mr">RENT ₹${spaces[k].rent}</div><div class="mp">Price ₹${spaces[k].price}</div></div>`).join("")}</div>
+ </div>`;
+}
+function renderGame(){
+ $("pl").innerHTML=G.players.map((p,i)=>i%2===0?cardHTML(p,i):"").join("");
+ $("pr").innerHTML=G.players.map((p,i)=>i%2===1?cardHTML(p,i):"").join("");
+
+ $("board").innerHTML="";
+ const coords=[];
+ for(let c=6;c>=0;c--)coords.push([6,c]);
+ for(let r=5;r>=0;r--)coords.push([r,0]);
+ for(let c=1;c<=6;c++)coords.push([0,c]);
+ for(let r=1;r<=5;r++)coords.push([r,6]);
+ spaces.forEach((space,i)=>{
+  const owner=G.owners[i];
+  const tokens=G.players.map((p,pi)=>p.active&&p.pos===i?`<span class="tk"><i class="pawn" style="--pc:${p.color}"></i></span>`:"").join("");
+  const tile=document.createElement("div");
+  const cur=G.players[G.turn];
+  tile.className="tile "+(cur&&cur.pos===i?"current ":"")+(owner!==undefined?"owned ":"")+(["start","jail"].includes(space.type)?"corner":"");
+  tile.style.gridRow=coords[i][0]+1;tile.style.gridColumn=coords[i][1]+1;
+  const ownerText=owner!==undefined?`<i class="pawn" style="--pc:${G.players[owner].color};width:9px;height:11px;margin:0"></i> `:"";
+  tile.innerHTML=`<div class="band" style="background:${space.color||'#d5c7a0'}"></div><strong>${space.name}</strong><span class="price">${space.price?'₹'+space.price:space.type==='start'?'START':''}</span><span>${ownerText}${tokens}</span>`;
+  $("board").append(tile);
+ });
+ const center=document.createElement("div");
+ center.className="center";center.style.gridRow="2/7";center.style.gridColumn="2/7";
+ center.innerHTML=`<h2>BUSINESS GAME</h2><p>BUY • RENT • WIN</p><p>Dice roll karo, property kharido aur rent kamao.</p><small>${G.players.length} khiladi • ${MAX_ROUNDS} rounds</small>`;
+ $("board").append(center);
+
+ const cur=G.players[G.turn];
+ $("diceTray").style.setProperty("--pc",cur?cur.color:"#1e6fd9");
+ renderCubeIfNeeded();
+ $("turn").textContent=G.finished?"Game khatam!":(cur?cur.name:"")+" ki baari • Round "+G.round+"/"+MAX_ROUNDS;
+ const mine=myTurn();
+ $("roll").disabled=!mine||G.rolled||G.pendingBuy;
+ $("buy").disabled=!mine||!G.pendingBuy;
+ $("skip").disabled=!mine||!G.pendingBuy;
+ const me=G.players[mySeat];
+ $("loanBtn").disabled=!mine||(me&&me.loan>0);
+ $("repayBtn").disabled=!mine||!me||me.loan===0;
+ $("newBtn").disabled=!isHost||!G.finished;
+ $("status").classList.toggle("win",!!G.finished);
+ if(!G.finished){
+  $("status").textContent=mine?"Aapki baari hai. Dice roll karein.":(cur?cur.name+" ki baari hai, intezaar karein.":"");
+ }
+ const avail=spaces.map((s,i)=>i).filter(i=>spaces[i].price&&G.owners[i]===undefined);
+ $("cards").innerHTML=`<div class="cards-head"><h3>🏢 Available Property Cards (${avail.length} bachi)</h3><button class="secondary" onclick="toggleCards()">✖ Band karein</button></div><div class="pgrid">`+
+  (avail.length?avail.map(k=>{
+   const s=spaces[k];
+   return `<div class="pcard"><div class="pb" style="background:${s.color}"><small>TITLE DEED</small><b>${s.name}</b></div><div class="pi"><div class="rent">RENT ₹${s.rent}</div><div class="row"><span>Kharid ka daam</span><span>₹${s.price}</span></div><div class="row"><span>Mortgage value</span><span>₹${s.price/2}</span></div></div><div class="pf">BANK KI PROPERTY • KHALI</div></div>`;
+  }).join(""):`<small>Sabhi properties kharidi ja chuki hain.</small>`)+`</div>`;
+ $("log").innerHTML=(G.log||[]).map(x=>`<div>${x}</div>`).join("")||"<div>Game log yahan dikhega.</div>";
+}
+function renderCubeIfNeeded(){ if(!$("diceCube").firstElementChild||!$("diceCube").firstElementChild.querySelector(".pips")) renderCube(); }
+
+/* ===== 8. INIT ===== */
+renderCube();
+window.addEventListener("load",()=>{
+ setTimeout(()=>{ $("splash").style.display="none"; },3000);
+ showScreen("home");
+});
+</script>
+</body>
+</html>
